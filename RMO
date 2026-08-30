@@ -1,0 +1,97 @@
+Issue 1: RMO not flowing into WMS
+Check Point 1: Destination Sub-Inventory / Quality Plan
+ 
+Check the destination sub-inventory in the below table:
+ 
+SELECT * FROM apps.MTL_TXN_REQUEST_HEADERS
+WHERE HEADER_ID IN ('42594081');
+ 
+
+Then verify whether the destination sub-inventory exists in the Quality Plan:
+ 
+ 
+SELECT * FROM apps.q_btvl_wms_otm_subinv_lockco_v
+WHERE BTVL_ORGANIZATION_ID = 4516
+AND AIRTEL_SUBINVENTORY_CODE = 'STORE1'
+AND AIRTEL_LOCK_CODE IS NOT NULL;
+ 
+Use the ORGANIZATION_ID and TO_SUBINVENTORY_CODE obtained from the above query.
+ 
+If a record is found, respective TO_SUBINVENTORY_CODE is available in the Quality Plan.
+If no record is found, this needs to be informed user they have not created RMO for WMS enabled SI, which will not flow.
+
+ 
+Check Point 2: EDFF Details
+ 
+Run the below query:
+SELECT * FROM apps.btvl_edff_detail_tbl
+WHERE primary_key_1 IN ('42594081');
+ 
+ 
+For an RMO, please verify the following:
+ 
+Attribute 11 – OTM Shipment Load Number: Should be present and Attribute 29 (Material Movement Type) should be ‘Physical’ and Attribute 28 should be ‘Y’.
+Attribute 45 – DC Number: DC number should be present.
+Attribute 30 – MO Order Type: Should not be Consumption or Site to Site, as these order types will not flow to WMS.
+
+ 
+Check Point 3: EBN Entry Details Done or Not
+ 
+Run the below query using the DC Number:
+ 
+SELECT * FROM apps.BTVL_EBN_TRANSACTIONS WHERE DC_NUM IN ('10303566');
+ 
+Corresponding EBN entry should be present in the EBN table, if records comes then user has done the EBN entry but if details not showing in this table while checking with the DC number then ask user to do first the EBN process in EBS.
+
+ 
+Check Point 4: Organization Mapping
+ 
+ 
+Run:
+ 
+SELECT * FROM apps.q_BTVL_WMS_OTM_ORG_MAPPING_v
+WHERE BTVL_ORGANIZATION_ID = 4516;
+ 
+Please verify that WMS Go-Live Date is before the MO Header Creation Date.
+Check Point 5: Move Order Line Status / Allocation
+ 
+Run:
+ 
+SELECT *
+FROM APPS.MTL_TXN_REQUEST_LINES
+WHERE HEADER_ID IN ('42594081')
+AND QUANTITY_DETAILED IS NULL;
+ 
+Please verify:
+ 
+Header/Line status should be 3 / 7, it means order status is Pre-Approved or Approved which is eligible to flow order in WMS.
+Quantity should be properly allocated in the quantity-related attributes.
+
+ 
+If all the above checkpoints are found to be correct, please run with the respective program:
+ 
+Program Name: Airtel EBS-WMS Move Order Out Transaction Program
+ 
+Use the LAST_UPDATE_DATE in the program parameters. First query can be used to identify LAST_UPDATE_DATE of the respective RMO’s.;
+ 
+ 
+SELECT * FROM apps.BTVL_IFACE_ERROR_TBL WHERE OBJECT_KEY_HDR_id in ('45929392') ;
+ 
+select * from apps.btvl_erp_mo_out_hdr_tbl where mo_number in ('45929392');
+ 
+ 
+select * from apps.btvl_erp_mo_out_LIN_tbl where mo_number in ('46044230');
+ 
+update btvl_edff_detail_tbl set attribute28='Y'
+where primary_key_1 in ('46046754')
+and context='MOVE_ORDER_HEADERS' 
+ 
+ 
+update apps.btvl_erp_mo_out_hdr_tbl
+set PROCESS_FLAG='NEW'
+where HEADER_ID='45978653'
+ 
+ 
+ISO Allocation Lot Number /Qty Not Valid; Please Check And RetryOrder Num 1036177,Line Num 3,Item E4PHN0286,lot Num 144958,Orgzn CodeMTN,Alloc Qty 7
+ 
+ 
